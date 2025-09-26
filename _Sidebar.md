@@ -1,6 +1,7 @@
 ## [Web-Application-Server](https://github.com/devjohnpark/Web-Application-Server/wiki)
 
-- 기획서
+- Overview
+- How to ues? 
 
 ### 개발 위키
 
