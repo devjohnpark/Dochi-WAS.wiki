@@ -1,7 +1,7 @@
 ## [Web-Application-Server](https://github.com/devjohnpark/Web-Application-Server/wiki)
 
 - Overview
-- How to ues? 
+- How to use? 
 
 ### 개발 위키
 
