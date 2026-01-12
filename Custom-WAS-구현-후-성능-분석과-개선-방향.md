@@ -73,7 +73,6 @@ Custom WAS는 keep-alive를 지원하므로 연결당 keep-alive max값인 100�
 그전에 먼저 기존의 **Blocking I/O 모델**에서 성능과 확장성을 개선할 방법을 찾을려고했다.
 1. 큐에서 대기하는 요청 작업을 줄여야하므로 스레드 수의 개수를 늘려보면서 적절한 스레드 풀 개수를 찾는다.
 2. 요청 처리 로직에서 병목이 지점을 발견하면 처리 속도를 높여서 응답 지연시간도 줄여본다.
-3. 기존 Blocking I/O의 구조적 병목을 해결하기 위해 향후 Non-Blocking I/O을 지원하도록 확장성 갖춘다.
 
 #### 1. Thread Pool 크기 변경에 따른 성능 비교와 적절한 스레드 수 찾기
 
@@ -130,12 +129,13 @@ Blocking I/O 기반 WAS에서 Keep-Alive를 지원할 때, 실제 요청을 처�
 
 **목표**: 요청 처리 속도를 높여서 응답 지연 시간 백분위(p95, p99)도 줄여본다.
 
-요청 처리 로직에서 병목이 발생할수 있으니, 병목 지점을 분석해서 발견하면 개선이 필요하다. 다음은 요청 처리 로직에서 병목 지점을 분석하고 해결하여 성능 비교를 하는 상세 과정이다.
+요청 처리 로직에서 병목이 발생할수 있으니, 병목 지점을 분석해서 발견하면 개선이 필요하다. 다음은 요청 처리 로직에서 병목 지점을 분석하고 해결 후 성능을 비교 하는 상세 과정이다.
 1. [[Custom WAS 요청 처리 로직에서 병목 지점 분석]]
 2. [[Custom WAS 요청 처리 병목 개선을 위한 해결]]
 3. [[Custom WAS 요청 처리 병목 개선 전후 성능 비교]]
 
 
+다음은 위 3개의 글을 순서대로 정리한 내용이다.
 ##### 1. 병목 지점 분석 과정
 
 1. Custom WAS의 요청 처리 로직에서 병목 현상 발생
@@ -150,7 +150,7 @@ Blocking I/O 기반 WAS에서 Keep-Alive를 지원할 때, 실제 요청을 처�
 ##### 2. 병목 지점의 해결책
 
 1. 요청 헤더 파싱 속도를 높이기 위해서 문자열 기반 파싱이 아니라 **바이트 단위 파싱**이 필요
-2. Young GC 폭증을 줄이기 위해 파싱된 모든 헤더 요소를 디코딩해서 문자열 객체로 저장하지않고 **실제 헤더 요소 접근시에 디코딩**이 필요
+2. **메모리 할당/복사/헤제**를 유발하는 `String` 객체 생성과 저장을 최소한으로 줄이기 위해 **실제 헤더 요소 접근시에만 디코딩**이 필요 
 
 ##### 3. 해결책을 위한 구현 전략
 
@@ -173,49 +173,3 @@ Blocking I/O 기반 WAS에서 Keep-Alive를 지원할 때, 실제 요청을 처�
 | **95th pct (ms)**              |           32940.05 |           17919.00 | **약 1.84배 개선**         |
 | **99th pct (ms)**              |           43806.93 |           23817.99 | **약 1.84배 개선**         |
 | **Response Time Average (ms)** |             350.58 |             225.51 | **약 1.55배 개선**         |
-#### 3. Non-blocking I/O 확장 
-
-**목표**: 향후 Non-Blokcing I/O 지원을 위해서 소켓을 추상화한다.
-
-Non-Blocking I/O 기반 WAS는 소켓에 읽을 데이터가 준비되면 이벤트 감지 Poller Thread가 이를 감지하고 Worker Thread에게 작업을 할당한다. 이렇게 워커 스레드는 소켓을 점유하지 않기 때문에 요청이 올때까지 스레드 낭비가 발생하지 않는다. 그러므로 큐 적체 현상은 Blocking I/O보다 훨씬 적다. 따라서 향후 Non-Blocking을 지원하도록 소켓을 추상화해서 확장성을 확보한다.
-
-```java
-public abstract class SocketWrapper<E> {  
-    private static final Logger log = LoggerFactory.getLogger(SocketWrapper.class);  
-    protected final E socket;  
-    private final SocketConfig config;  
-    private int keepAliveCount = 0;  
-  
-    protected SocketWrapper(E socket, SocketConfig config) {  
-        this.socket = socket;  
-        this.config = config;  
-    }  
-  
-    public abstract int read(byte[] buffer, int off, int len) throws IOException;  
-  
-    public abstract void write(byte[] buffer, int off, int len) throws IOException;  
-  
-    public abstract void close() throws IOException;  
-  
-    public abstract void flush() throws IOException;  
-  
-    public abstract boolean isConnected();  
-  
-    public abstract boolean isClosed();  
-  
-    public abstract void setConnectionTimeout(int connectionTimeout) throws IOException;  
-  
-    public abstract void setReceiveBufferSize(int receiveBufferSize) throws IOException;  
-    public abstract void setSendBufferSize(int sendBufferSize) throws IOException;  
-  
-    public int incrementKeepAliveCount() { return ++keepAliveCount; }  
-  
-    public int getKeepAliveCount() { return keepAliveCount; }  
-  
-    public int getConfigKeepAliveTimeout() { return config.getKeepAliveTimeout(); }  
-  
-    public int getConfigMaxKeepAliveRequests() { return config.getMaxKeepAliveRequests(); }  
-  
-    public int getConfigConnectionTimeout() { return config.getConnectionTimeout(); }  
-}
-```
