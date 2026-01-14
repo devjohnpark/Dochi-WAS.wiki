@@ -28,7 +28,7 @@ Hello Client!
 </html>
 ```
 
-### 2. 서버의 요청 처리 결과
+### 1. 서버의 요청 처리 결과
 
 크롬 브라우저로 요청을 날려보니, WAS에게 요청하기 위해서 병렬로 최대 6개의 연결을 맺는것을 로그로 확인하였다. 
 
@@ -42,7 +42,7 @@ Hello Client!
 2025-03-14 17:15:55.546 [pool-1-thread-1] INFO  o.dochi.webserver.socket.Connector - Accepted new client connection [Client IP: /127.0.0.1, Port: 55120]
 ```
 
-#### 3. 클라이언트의 요청 결과
+### 2. 클라이언트의 요청 결과
 
 이때는 HTML 태그에 대해서 잘 알지 못했기 때문에 브라우저가 `index.html`요청에 의해서 여러개의 요청을 전송한다고 생각하지 못했다. 개발자 도구로 확인해보니 브라우저가 이미지에 대해서 개별적인 HTTP 요청을 보낸것을 알았다.
 
@@ -57,21 +57,21 @@ Hello Client!
 ---
 ## 2. 문제의 비용
 
-#### 1. 값비싼 TCP 연결과 해제 비용
+### 1. 값비싼 TCP 연결과 해제 비용
 
 클라이언트와 서버 애플리케이션간의 통신을 위해서는 TCP 연결이 필요하고, 요청이 처리된 이후에는 연결 리소스 제거를 위해서 연결 해제가 필요하다.
 
 **문제는 내가 구현한 웹서버는 하나의 연결에 대해서 하나의 요청만을 처리하기 때문에 이는 매 요청마다 TCP 3와 4 Way Handshake 비용 발생시킨다.** 이 작업은 물리적으로 멀리 떨어진 클라이언트와 서버간에 네트워크 통신이 3 + 4번이나 필요하기 때문이다. 이로 인해 매번 요청마다 TCP 3와 4 way handshake을 해야되서 요청 처리 시간이 늘어난다. 
 ![](https://i.imgur.com/e2ItWWL.png)
 
-#### 2. 커널 자원 낭비
+### 2. 커널 자원 낭비
 
 매 요청마다 소켓을 생성하게 되면 OS 래벨의 자원도 낭비하게 된다. 소켓은 파일 디스크립터(file descriptor)로 관리되기 때문에 **커널 자원 낭비**도 발생하게된다. 특히나, **TIME_WAIT** 상태 누적되면 가용할 수 있는 포트의 수를 고갈될수 있다. 더 이상 새로운 클라이언트의 요청을 못받아드릴수 있다.
 
 ---
 ## 3. 해결 방안 강구
 
-#### 1. TCP 연결 유지시 비용 절감
+### 1. TCP 연결 유지시 비용 절감
 
 위의 문제를 해결하기 위해서 **클라이언트와의 TCP 연결을 유지**하고 **여러 요청을 처리하도록 설계 및 구현**하면된다. 
 
@@ -81,13 +81,13 @@ Hello Client!
 위와 같이 매요청마다 TCP 3/4 way handshake을 처리한다면 굉장히 비효율적이다. 하나의 연결 내에서  HTML, JS, PNG 파일을 처리하는 생각을 해볼수 있다. 그러면 아래와 같이 0.5초만에 모두 처리할수 있으므로 이전보다 훨씬 시간이 단축된다. 특히나 웹서버는 수천 ~ 수만 클라이언트를 요청을 처리하고 다량의 트래픽이 발생할수록 연결과 해제 비용이 절감된다. 
 ![](https://i.imgur.com/9JKOKLy.png)
 
-#### 2. TCP 연결 유지시 고려할 점
+### 2. TCP 연결 유지시 고려할 점
 
 단, **클라이언트가 웹서버의 자원을 무기한 소모**하면 안되므로 **TCP 연결 유지 시간의 제한**이 필요하다. 또한 클라이언트가 **TCP 연결 동안에 무분별한 요청**을 보낼수 있으므로 **요청 개수에 대한 제한**이 필요하다.
 
 이러한 문제는 **HTTP Keep-Alive 스펙**에도 명시되어있다. 이를 알아보면서 WAS에 지속 연결(Persistent Connection)을 지원하도록 구현해야한다.
 
-#### 3. HTTP/1.1 Keep-Alive 스펙 따라가기
+### 3. HTTP/1.1 Keep-Alive 스펙 따라가기
 
 위에 언급한 내용에서 대해서 다음 HTTP/1.1 응답 메세지를 보면 알수 있다. **TCP 연결 유지 시간 제한**은 `Keep-Alive` 헤더의 `timeout`, **요청 처리 개수 제한** `max` 파라매터이다.
 ```bash
@@ -131,7 +131,7 @@ HTTP/1.0은 기본적으로 connectionless 방식이지만, HTTP/1.1과의 호�
 
 그렇다면 TCP 연결이 성립된 시점부터 연결 유지 시간의 트래킹이 필요하다. 즉, 서버에서 클라이언트와의 연결 이후부터 시간을 측정하여, 요청을 처리하다가 `Keep-Alive`의 `timeout` 값을 초과하면 TCP 연결을 끊는 로직으로 구현할 생각이었다.
 
-#### 1. 어떠한 방식으로 TCP 소켓 연결을 끊으면 좋을까?
+### 1. 어떠한 방식으로 TCP 소켓 연결을 끊으면 좋을까?
 
 클라이언트와 연결된 소켓으로 읽기 메서드를 호출해서 클라이언트가 전송한 요청 메세지를 읽을 수 있다. 그런데 현재 내가 구현한 HTTP 웹서버 모델은 `java.net.Socket`을 사용한다. 이 객체는 `InputStream`을 상속받은 `SocketInputStream`으로 읽고 쓰는 **blocking** 방식이다. 그러므로 소켓 연결 이후에, **`read()`메서드를 호출하면 클라이언트의 요청이 올때까지 무기한 대기**할수 있다. 이는 **리소스 낭비** 문제가 발생할수 있다.
 ```java
@@ -179,21 +179,21 @@ public class Socket implements java.io.Closeable {
 }
 ```
 
-#### 2. Blocking I/O 에 따른 유휴 연결로 인한 리소스 낭비 발생
+### 2. Blocking I/O 에 따른 유휴 연결로 인한 리소스 낭비 발생
 
 * 클라이언트가 다음 요청을 보낼지 안 보낼지 모르는 상황에서 서버가 연결을 무한정 유지하면 **메모리, 스레드, 포트 등 자원이 고갈**될 수 있다.
 * 웹서버는 수천~수만 개의 연결을 처리하므로 아무 작업도 하지 않고 대기만 하는 상태의 연결은 빨리 정리해야한다.
 
 따라서 Blocking 방식에서 유후 연결로 인한 리소스 낭비를 방지하기 위해서는 **소켓 읽기시의 대기 시간에 대한 제한**을 두었다. 이처럼 실용적인 이유에서 소켓 읽기 시간의 타임아웃을 keep-alive 타임아웃으로 지정하였다.
 
-#### 3. HTTP 스펙에서 Keep-Alive timeout에 대한 정책을 서버에 위임
+### 3. HTTP 스펙에서 Keep-Alive timeout에 대한 정책을 서버에 위임
 
 - HTTP/1.1은 기본적으로 keep-alive을 사용하지만, 명시적으로 `Connection: close`가 없는 한 서버가 연결을 언제 끊을지는 **자유**이다.
 - HTTP 스펙은 keep-alive 지속 시간에 대한 정책을 **서버에 위임**하고 있다.
 
 따라서 하나의 TCP 연결에서 '**소켓 읽기시 blocking 시간**'을 **keep-alive의 timeout**으로 설정하는 것은 스펙을 위반하지 않고 **네트워크 자원 관리**도 가능하다. 허나 블로킹되므로 시간을 길게 설정하지 않도록 하는 것이 자원관리에 효율적일것이다.
 
-#### 4. TCP 소켓 연결시간 Keep-Alive timeout 초과시 연결 해제 로직 작성
+### 4. TCP 소켓 연결시간 Keep-Alive timeout 초과시 연결 해제 로직 작성
 
 위의 내용을 통해서 HTTP Keep-Alive timeout 초과시, 연결 종료 로직은 다음과 같이 작성할수 있다.
 
@@ -201,9 +201,9 @@ public class Socket implements java.io.Closeable {
 
 그러면 소켓 `read()` 시, timeout 내에 실패 감지를 어떻게 하나?
 
-#### 5. 소켓 읽기시 대기 시간 초과 감지를 어떻게 할까?
+### 5. 소켓 읽기시 대기 시간 초과 감지를 어떻게 할까?
 
-##### 1. Blocking I/O에 따른 대기 시간 측정의 복잡성
+#### 1. Blocking I/O에 따른 대기 시간 측정의 복잡성
 
 **소켓 읽기 작업은 Java API를 통해 시스템 콜이 호출**되어 수행되므로 low-level에서 수행된다. 근데 문제는 소켓 읽기 수행시 blocking 되므로 대기 시간을 측정하기가 어렵다.
 
@@ -218,7 +218,7 @@ public class Socket implements java.io.Closeable {
 
 **따라서 이 방법을 구현하는 것은 복잡성이 올라가고 많은 OS 리소스가 발생할수있으므로 다른 방법을 찾았다.**
 
-##### 2. Java API의 메서드를 사용한 대기 시간 측정 
+#### 2. Java API의 메서드를 사용한 대기 시간 측정 
 
 이처럼 소켓 읽기와 같은 OS의 동작은 Java API를 통해 호출되고 예기치 않은 상황이 발생되면 예외를 던져 상위 호출자로 전파한다. 그래야 애플리케이션 레벨에서 어떠한 이벤트가 발생했는지 알수있기 때문이다.
 
@@ -259,7 +259,7 @@ private static class SocketInputStream extends InputStream {
 }
 ```
 
-#### 6. Keep-Alive 지원하기 위한 timeout 처리
+### 6. Keep-Alive 지원하기 위한 timeout 처리
 
 클라이언트와 연결된 `java.net.Sokcet` 클래스의 `SocketInputStream`가 데이터를 읽는 작업(`read`)에 대한 시간 제한(timeout)을 설정하는 `setSoTimeout()` 메서드이다. 
 ```java
@@ -292,7 +292,7 @@ public int getSoTimeout() throws SocketException {
 
 이를 통해, 서버에서 지정한 HTTP 웹서버의 `Keep-Alive`의 `timeout` 값을 초과한다면, 소켓을 닫아서 클라이언트와 연결을 종료할수 있다.
 
-#### 7. Keep-Alive 지원하기 위한 max 처리
+### 7. Keep-Alive 지원하기 위한 max 처리
 
 지속 연결에서 클라이언트의 무분별한 요청 방지를 위해 `Keep-Alive`의 `max`값을 지원해서 요청 처리 개수를 제한해야한다.
 
@@ -301,10 +301,10 @@ public int getSoTimeout() throws SocketException {
 
 마찬가지로 서버 개발자가 지정한 HTTP 웹서버의 `Keep-Alive`의 `max` 값을 초과한다면, 소켓을 닫아서 클라이언트와 연결을 종료할수 있다.
 
-#### 8. Keep-Alive 지원하는 코드 구현
+### 8. Keep-Alive 지원하는 코드 구현
 
 다음은 지속 연결(Keep-Alive)을 지원하는데 필요한 주요 클래스를 구현한 내용이다.
-##### 1. HTTP 버전에 상관없이 공통으로 요청을 처리하는 추상화 부모 클래스
+#### 1. HTTP 버전에 상관없이 공통으로 요청을 처리하는 추상화 부모 클래스
 
 * **연결 시간 타임아웃 시작**: `AbstractHttpProcessor.process()`에서 `socketWrapper.setConnectionTimeout()`로 연결 시간을 설정한다. 이는 내부적으로 캡슐화된`Socket` 객체의 `setSoTimeout()`를 호출한다.
 * **연결 시간 타임아웃 초과**: 서버에서 설정했던 Keep-Alive의 timeout 값으로 설정된 소켓 읽기 시간이 초과되어서  `SocketTimeoutException`이 발생하면, `AbstractHttpProcessor`의 `processException()`메서드에서 예외 객체를 로깅하고 `REQUEST_TIMEOUT` status code로 응답을 보내도록했다.
@@ -390,7 +390,7 @@ socketWrapper.setConnectionTimeout(socketWrapper.getConfigConnectionTimeout());
 }
 ```
 
-##### 2. HTTP/1.0와 HTTP/1.1 요청을 처리하는 객체
+#### 2. HTTP/1.0와 HTTP/1.1 요청을 처리하는 객체
 
 * **Keep-Alive Max 처리**: 응답헤더로 설정하는 `Keep-Alive`의 `max` 만큼, `Http11Processor.service()`에서 반복문을 사용해 여러 요청을 처리한다.
 * **Keep-Alive Timeout 갱신**: 요청 처리마다 `Keep-Alive`의 `timeout`에 대한 유휴 시간을 갱신을 해야하므로, `service()`에서 요청을 처리할때마다 `resetKeepAliveTimeout()`를 호출해서 소켓 연결 시간을 reset했다.
@@ -489,49 +489,50 @@ public class Http11Processor extends AbstractHttpProcessor {
 }
 ```
 
-1. **Keep-Alive을 적용 해야하는지 판단하는 메서드**
-	Keep-Alive을 적용 해야하는지 판단하는 메서드는 클라이언트측과 서버측 2가지로 나뉘었다.
-	* 클라이언트가 보낸 요청 헤더의 `Connection` 헤더 필드와 HTTP 1.0/1.1에 따라 Keep-Alive 적용 판단
-	* 서버에서 요청 처리 제한 개수에 따라  Keep-Alive 적용 판단
-	```java
-	protected boolean shouldKeepAlive(SocketWrapper<?> socketWrapper) {  
-	    return isRequestKeepAlive() && isSeverKeepAlive(socketWrapper);  
-	}
-	```
+##### 1. Keep-Alive을 적용 해야하는지 판단하는 메서드
 
-2. **요청 헤더의 Connection 헤더 필드에 따라 Keep-Alive 적용 판단**
+Keep-Alive을 적용 해야하는지 판단하는 메서드는 클라이언트측과 서버측 2가지로 나뉘었다.
+* 클라이언트가 보낸 요청 헤더의 `Connection` 헤더 필드와 HTTP 1.0/1.1에 따라 Keep-Alive 적용 판단
+* 서버에서 요청 처리 제한 개수에 따라  Keep-Alive 적용 판단
+```java
+protected boolean shouldKeepAlive(SocketWrapper<?> socketWrapper) {  
+	return isRequestKeepAlive() && isSeverKeepAlive(socketWrapper);  
+}
+```
 
-	아래의 HTTP/1.1 표준 (RFC 7230) - Persistent Connection (Keep-Alive) 정책을 준수해서 요청 헤더의 `Connection` 헤더 필드의 값에 따라 Keep-Alive을 적용 유무를 판단하는 로직을 작성하였다.
-	
-	| HTTP 버전  | Connection 헤더 | 결과         | 이유                 |
-	| -------- | ------------- | ---------- | ------------------ |
-	| HTTP/1.1 | (없음)          | Keep-Alive | 1.1은 기본 Keep-Alive |
-	| HTTP/1.1 | close         | 종료         | 명시적 종료 요청          |
-	| HTTP/1.1 | keep-alive    | Keep-Alive | 명시적 유지 요청          |
-	| HTTP/1.0 | (없음)          | 종료         | 1.0은 기본 종료         |
-	| HTTP/1.0 | keep-alive    | Keep-Alive | 명시적 유지 요청          |
-	| HTTP/1.0 | close         | 종료         | 명시적 종료 요청          |
-	
-	```java
-	private boolean isRequestKeepAlive() {  
-	    String connectionValue = this.requestFacade.getHeader("connection");  
-	    if (this.requestFacade.getProtocol().equals("HTTP/1.1")) {  
-	        return !(connectionValue != null && connectionValue.equals("close"));  
-	    }  
-	    return this.requestFacade.getProtocol().equals("HTTP/1.0") && (connectionValue != null && connectionValue.equals("keep-alive"));  
-	}
-	```
+##### 2. 요청 헤더의 Connection 헤더 필드에 따라 Keep-Alive 적용 판단
 
-3. **요청 처리 개수에 따라 Keep-Alive 적용 판단**
+아래의 HTTP/1.1 표준 (RFC 7230) - Persistent Connection (Keep-Alive) 정책을 준수해서 요청 헤더의 `Connection` 헤더 필드의 값에 따라 Keep-Alive을 적용 유무를 판단하는 로직을 작성하였다.
 
-	요청이 들어올때 마다 개수를 카운트하여, 응답 헤더로 설정하는 `Keep-Alive` 헤더 필드의 `max` 값을 넘는지 판단하는 메서드를 구현하였다. 이를 통해 서버에서 Keep-Alive를 유지할지 말지 판단한다.
-	```java
-	private boolean isSeverKeepAlive(SocketWrapper<?> socketWrapper) {  
-	    return !isReachedMax(socketWrapper.incrementKeepAliveCount(), socketWrapper.getConfigMaxKeepAliveRequests());  
+| HTTP 버전  | Connection 헤더 | 결과         | 이유                 |
+| -------- | ------------- | ---------- | ------------------ |
+| HTTP/1.1 | (없음)          | Keep-Alive | 1.1은 기본 Keep-Alive |
+| HTTP/1.1 | close         | 종료         | 명시적 종료 요청          |
+| HTTP/1.1 | keep-alive    | Keep-Alive | 명시적 유지 요청          |
+| HTTP/1.0 | (없음)          | 종료         | 1.0은 기본 종료         |
+| HTTP/1.0 | keep-alive    | Keep-Alive | 명시적 유지 요청          |
+| HTTP/1.0 | close         | 종료         | 명시적 종료 요청          |
+
+```java
+private boolean isRequestKeepAlive() {  
+	String connectionValue = this.requestFacade.getHeader("connection");  
+	if (this.requestFacade.getProtocol().equals("HTTP/1.1")) {  
+		return !(connectionValue != null && connectionValue.equals("close"));  
 	}  
-	  
-	private boolean isReachedMax(int currentCount, int maxCount) {  
-	    return currentCount >= maxCount;  
-	}
-	```
+	return this.requestFacade.getProtocol().equals("HTTP/1.0") && (connectionValue != null && connectionValue.equals("keep-alive"));  
+}
+```
+
+##### 3. 요청 처리 개수에 따라 Keep-Alive 적용 판단
+
+요청이 들어올때 마다 개수를 카운트하여, 응답 헤더로 설정하는 `Keep-Alive` 헤더 필드의 `max` 값을 넘는지 판단하는 메서드를 구현하였다. 이를 통해 서버에서 Keep-Alive를 유지할지 말지 판단한다.
+```java
+private boolean isSeverKeepAlive(SocketWrapper<?> socketWrapper) {  
+	return !isReachedMax(socketWrapper.incrementKeepAliveCount(), socketWrapper.getConfigMaxKeepAliveRequests());  
+}  
+  
+private boolean isReachedMax(int currentCount, int maxCount) {  
+	return currentCount >= maxCount;  
+}
+```
 
