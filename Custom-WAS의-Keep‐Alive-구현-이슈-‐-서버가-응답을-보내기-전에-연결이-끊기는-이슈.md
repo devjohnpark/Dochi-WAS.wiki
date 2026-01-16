@@ -1,10 +1,10 @@
-## 사건의 발단
+## 1. 사건의 발단
 
 Custom WAS에 HTTP Keep Alive을 지원하도록 구현한 후에 다수의 클라이언트의 Keep-Alive 요청을 테스트를 할려고했다.
 
 처음에는 Apache Bench(ab)를 사용해서 테스트를 해보았지만, 소켓 연결을 유지한채로 여러 요청을 보내는 기능은 제공하지않았다. 그래서 HTTP Persistent Connection 성능 테스트를 지원하는 WRK을 사용하였다.
 
-#### WRK란?
+### WRK란?
 
 > wrk is a modern HTTP benchmarking tool capable of generating significant load when run on a single multi-core CPU. It combines a multithreaded design with scalable event notification systems such as epoll and kqueue.
 
@@ -19,9 +19,9 @@ WRK는 HTTP benchmarking tool이며, 멀티 스레드로 부하를 생성하고 
 위의 명령어에서 알다시피, wrk가 하나의 스레드로 여러 연결을 동시에 처리할수 있는 이유는 논블로킹과 비동기 이벤트 기반 방식을 사용해서이다.
 
 ---
-## WRK 성능 테스트에서 클라이언트의 socket read error 발생 
+## 2. WRK 성능 테스트에서 클라이언트의 socket read error 발생 
 
-#### 나의 웹 서버 기본 테스트 환경
+### 1. Custom WAS 기본 테스트 환경
 
 **로컬 환경에서 웹서버와 WRK를 모두 실행하므로 네트워크 지연 없음**
 
@@ -32,7 +32,7 @@ WRK는 HTTP benchmarking tool이며, 멀티 스레드로 부하를 생성하고 
 * Socket receive buffer: 408300 byte (약 399KB)
 * Socket send buffer: 146988 byte (약 144KB)
 
-#### HTTP Persistent Connection 테스트 수행
+### 2. HTTP Persistent Connection 테스트 수행
 
 아래는 WRK 성능 테스트 명령어이다.
 ```bash
@@ -74,7 +74,7 @@ Hello Client!
 * `image7.png`: 52KB
 * `image8.png`: 1KB
 
-#### HTTP Persistent Connection 테스트 결과
+### 3. HTTP Keep-Alive 테스트 결과
 
 클라이언트인 WRK가 총 1431174개의 요청을 보냈는데, 그중에서 23848개의 소켓 읽기 작업이 에러가 발생했다. (Socket read errror/requests: 약 1.66%)
 ```bash
@@ -95,17 +95,20 @@ Transfer/sec:     33.87MB
 * Transfer/sec: 초당 전송량
 
 ---
-## 문제 원인 파악
+## 3. 문제 원인 파악
 
 위에서 발생한 웹서버에 부하가 적은 환경에서의 클라이언트 socket read error를 해결하기 위해서, 내가 개발한 웹서버가 무엇이 문제인지 찾아야했다.
 
-#### 1. 짧은 지속 연결 시간 때문에 발생한 문제?
+### 1. 짧은 지속 연결 시간 때문에 발생한 문제?
 
 '**짧은 지속 연결 시간 때문에 잦은 TCP 연결으로 인한 부하로 socket read error가 발생한것인지**' 의심이 들었다. 그래서 keep-alive timeout을 기존의 1000ms에서 20000ms로 늘렸다.
 
-**조건**
+#### 조건
+
 * Socket receive buffer: 408300 byte
 * Keep-Alive, timeout: 20000ms, max request: 100 
+
+#### 테스트 결과
 
 ```bash
 wrk -t4 -c10 -d30s http://localhost:8080/index.html
@@ -121,17 +124,19 @@ Requests/sec:  28778.04
 Transfer/sec:     20.50MB
 ```
 
-Keep-Alive Timeout이 1초 였을때보다 20초로 했을때, socket read errror/requests가 0.66% 감소되었다. 하지만 부하가 높은 테스트가 아님에도 여전히 socket read errror/requests가 1%가 발생하였다.
+Keep-Alive Timeout이 1초 였을때보다 20초로 했을때, socket read errror/requests가 0.66% 감소되었다. 하지만 부하가 높은 테스트가 아님에도 여전히 **socket read errror/requests가 1%**가 발생하였다.
 
-**테스트 결과: Socket read errror/requests 약 1%**
 
-#### 2. Socket receive buffer의 크기가 작았나?
+### 2. Socket receive buffer의 크기가 작았나?
 
 '**Socket receive buffer의 크기에 비해서 application으로 읽어오는 속도가 느려서 socket read error가 발생한것인지**' 의구심이 들었다. 그래서 Socket receive buffer의 크기를 늘려서 테스트를 진행했다. 기존의 약 399KB였던 버퍼의 용량을 1MB로 늘려서 테스트를 수행했다.
 
-**조건**
+#### 조건
+
 * Socket receive buffer: 1024000 byte
 * Keep-Alive, timeout: 20000ms, max request: 100 
+
+#### 테스트 결과
 
 ```bash
 wrk -t4 -c10 -d30s http://localhost:8080/index.html
@@ -147,13 +152,17 @@ Requests/sec:  22655.53
 Transfer/sec:     16.14MB
 ```
 
-Keep-Alive timeout을 늘려서 개선했을때와 동일하게 socket read errror/requests가 %1가 발생했다. 이때, 웹서버 성능이 아니라 구현의 근본적인 문제일수 있겠다고 생각했다. 따라서 부하가 거의 없는 환경에서 테스트를 수행해볼필요가 있었다.
+Keep-Alive timeout을 늘려서 개선했을때와 동일하게 **socket read errror/requests가 약 %1**가 발생했다. 이때, 웹서버 성능이 아니라 구현의 근본적인 문제일수 있겠다고 생각했다. 따라서 부하가 거의 없는 환경에서 테스트를 수행해볼필요가 있었다.
 
-**테스트 결과: Socket read errror/requests 약 1%**
+### 3. 웹서버 구현에 대한 문제를 찾기 위한 부하가 없는 테스트 결과
 
-#### 3. 웹서버 구현에 대한 문제를 찾기 위한 부하가 없는 테스트 결과
+#### 조건
 
-스레드 개수와 동시 연결 개수를 1개로 설정하고 1초 동안 요청하는 명령어를 실행시켰다. 그러나 여전히도 Socket read error가 요청 개수(requests)의 약 1%를 유지하였다. **즉, 웹서버의 성능 문제가 아니라 구현의 문제라는 증거였다.**  **허나 클라이언트의 소겟 읽기 에러이기 때문에 웹서버의 코드에서 문제점을 찾아도 잘 안보였다.**
+1번과 동일
+
+#### 테스트 결과
+
+스레드 개수와 동시 연결 개수를 1개로 설정하고 1초 동안 요청하는 명령어를 실행시켰다. 그러나 여전히도 **Socket read error가 요청 개수(requests)의 약 1%를 유지**하였다. **즉, 웹서버의 성능 문제가 아니라 구현의 문제라는 증거였다.**  **허나 클라이언트의 소겟 읽기 에러이기 때문에 웹서버의 코드에서 문제점을 찾아도 잘 안보였다.**
 
 ```bash
 wrk -t1 -c1 -d1s http://localhost:8080/index.html
@@ -169,19 +178,18 @@ Requests/sec:   4518.46
 Transfer/sec:      3.15MB
 ```
 
-**테스트 결과: Socket read errror/requests 약 1%**
 
 ---
-## 문제 분석
+## 4. 문제 분석
 
-#### TCP 패킷 캡쳐
+### 1. TCP 패킷 캡쳐
 
 애플리케이션 단의 로그나 코드에서는 문제점이 잘 안보였기 때문에, HTTP와 TCP 스택에서 문제점을 파악하기 위해서 WireShark로 패킷을 캡쳐하였다. (`/server/resource/.../Webserver performance non overload test with wrk - socket read error`)
 ![](https://i.imgur.com/1BWlrKE.png)
 
 **패킷 캡처한것을 보면 RST 패킷이 에러가 발생한 것을 한눈에 알수있다. RST 패킷이 무엇인지 몰랐지만, 패킷의 이름을 통해서도 유추해볼수 있다. RST 패킷은 수신측 애플리케이션이 소켓 연결이 초기화(reset)됬다고 송신측에게 패킷을 전송한것이다. 초기화되었다는 것은 TCP 연결이 성립된 `ESTABLISED` 상태가 초기화된것이다.**
 
-####  시나리오 분석 
+### 2. 시나리오 분석 
 
 위의 시나리오에서는 서버가 클라이언트에게 연결이 초기화 되었다고 패킷을 보낸것이다. 이제 시나리오를 분석해볼수있다.
 
@@ -199,13 +207,13 @@ Transfer/sec:      3.15MB
 **이는 클라이언트가 서버로부터 정상적인 TCP 연결 끊는 과정을 밟지 않고 서버가 멋대로 소켓을 닫았을 가능성이 높을 것이다.**
 
 ---
-## 문제 해결
+## 5. 문제 해결
 
-#### 코드로 문제 부분 찾기
+### 1. 코드로 문제 부분 찾기
 
 **서버에서 클라이언트에게 얘기도 없이 `Socket.close()`를 호출해서 `FIN` 패킷이 전송된것으로 예상되므로**,  웹서버의 소켓을 닫는 로직에 해당하는 코드를 살펴보았다. 그런데 코드를 봐도 문제가 되는 점인 잘 보이지 않았다.
 
-#### 로그로 문제 부분 찾기
+### 2. 로그로 문제 부분 찾기
 
 다만, 웹서버의 요청 처리 로그를 살펴보니, 각 연결마다 Keep-Alive max 값인 100까지 요청을 처리했다가 새로 연결을 맺고 처리하고있었다.
 ```bash
@@ -226,7 +234,7 @@ Transfer/sec:      3.15MB
 
 keep-alive가 max 값에 도달했을때의 http 응답 메세지의 헤더를 설정 코드를 보니, `Connection` 헤더의 필드 값이 `close`가 아니라 `keep-alive`로 헤더로 설정되어있었다. 
 
-#### 문제 해결 후 결과 확인
+### 3. 문제 해결 후 결과 확인
 
 Keep-Alive max 값에 도달했을때, `Connection` 헤더 필드 값을 `close`로 설정하도록 수정하니 해결되었다. 
 
