@@ -22,5 +22,5 @@
 
 ### 3. HTTP부터 TCP까지 문제 해결
 
-* [[1. Custom WAS 요청 읽기 구현 이슈 - Request line 읽기시, 예상치 못한 EOF 반환값 이슈]]
+* [[1. Custom WAS 요청 읽기 구현 이슈: Request line 읽기시, 예상치 못한 EOF 반환값 이슈]]
 * [[2. Custom WAS의 Keep-Alive 구현 전후 성능 테스트 비교]]
