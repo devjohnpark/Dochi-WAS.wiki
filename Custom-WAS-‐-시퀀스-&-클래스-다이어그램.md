@@ -1,11 +1,3 @@
-## Table of Contents
-
-1. [Sequence Diagram](https://github.com/devjohnpark/Web-Application-Server/wiki/_new#sequence-diagram)
-2. [Class Diagram](https://github.com/devjohnpark/Web-Application-Server/wiki/_new#class-diagram)
-3. [Class & Interface Description](https://github.com/devjohnpark/Web-Application-Server/wiki/_new#class--interface-description)
-
----
-
 ## [Sequence Diagram](https://mermaid.ai/d/497e873b-d965-47fb-9fb6-7c9ed8f1ecb1)
 
 
