@@ -1755,7 +1755,7 @@ Resource --> ResourceType : references
 | `ScalableTaskQueue` | 스레드풀 확장 유도 큐 |
 | `ForceTaskQueuePolicy` | 작업 강제 큐 적재 정책 |
 | `WebResourceProvider` | 정적 리소스 탐색/제공 |
-| `WebAppServer` | 서버 설정 및 시작/종료 진입점 |
+| `WebAppServer` | WAS 설정 및 시작/종료 진입점 |
 | `Server` | WAS 라이프사이클 루트 |
 | `WebService` | 경로 기반 핸들러 관리 |
 | `ShutdownTasksManager` | JVM 종료 작업 관리 |
