@@ -1,8 +1,8 @@
-## 목차
+## 📚 Table of Contents
 
-- [1. Sequence Diagram](#1-sequence-diagram)
-- [2. Class Diagram](#2-class-diagram)
-- [3. Class & Interface Description](#3-class--interface-description)
+- [Sequence Diagram](#sequence-diagram)
+- [Class Diagram](#class-diagram)
+- [Class & Interface Description](#class--interface-description)
 
 ---
 
