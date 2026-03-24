@@ -1748,7 +1748,7 @@ Resource --> ResourceType : references
 | Http11Processor | HTTP/1.1 요청 처리 및 Keep-Alive 루프 관리 |
 | Http11InputBuffer | 헤더 전체 버퍼링 및 바디 버퍼 통합 관리, 파서에 데이터 제공 |
 | Http11Parser | 바이트 단위로 요청 라인과 헤더 필드 파싱 |
-| AbstractEndpoint<S> | 서버 프로그램의 네트워크 끝점 이자 애플리케이션 처리 단위로 변환 (포트 바인딩, 워커 스레드풀, Acceptor 등 공통 로직 추상화) |
+| AbstractEndpoint<S> | 네트워크 단위에서 애플리케이션 처리 단위로 변환해서 실행 (워커 스레드풀, Acceptor 공통 로직 추상화) |
 | AbstractSocketWrapper<S> | 소켓 read/write/close 추상화 |
 | AbstractSocketTask<S> | 소켓 작업 실행 단위 추상 클래스 |
 | BioEndpoint | java.net.ServerSocket 기반 BIO Endpoint 구현체 |
