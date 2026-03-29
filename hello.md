@@ -1,80 +1,30 @@
-
-
 ```mermaid
 sequenceDiagram
 
-actor Developer
+actor Client
+participant Acceptor
+participant ThreadPool
+participant Processor
+participant Adapter
+participant API
 
-participant WAS as WebAppServer
+%% 1. Connection
+Client->>Acceptor: TCP Connect
+Acceptor->>ThreadPool: submit(socketTask)
 
-participant EP as BioEndpoint
-
-participant TP as ThreadPoolExecutor
-
-participant CLI as Client
-
-participant ST as SocketTask
-
-participant PR as Http11Processor
-
-participant AD as InternalAdapter
-
-participant API as HttpApiHandler
-
-  
-
-rect rgb(220, 235, 255)
-
-note over Developer,EP: 1. 서버 시작
-
-Developer->>WAS: new WebAppServer(port) / start()
-
-WAS->>EP: bind(host:port)
-
-EP->>EP: Acceptor 스레드 시작
-
-end
-
-  
-
-rect rgb(220, 255, 230)
-
-note over CLI,TP: 2. 요청 수신 (Acceptor 스레드)
-
-CLI->>EP: TCP connect
-
-EP->>TP: executor.execute(socketTask)
-
-end
-
-  
-
-rect rgb(255, 250, 210)
-
-note over TP,API: 3. 요청 처리 (Worker 스레드)
-
-TP->>ST: doRun()
+%% 2. Request Processing
+ThreadPool->>Processor: process(socket)
 
 loop Keep-Alive
-
-ST->>PR: parseHeader(request)
-
-PR->>AD: adapter.service(request, response)
-
-AD->>API: httpApiHandler.service(request, response)
-
-API-->>AD: response 작성
-
-AD-->>PR: commit
-
-PR-->>CLI: HTTP 응답 전송
-
+    Processor->>Processor: parse HTTP request
+    Processor->>Adapter: service(request, response)
+    Adapter->>API: dispatch (GET/POST/...)
+    API-->>Adapter: return response
+    Adapter-->>Processor: commit response
+    Processor->>Client: send HTTP response
 end
 
-ST->>EP: socketTask 풀 반납
-
-end
+%% 3. Connection Close
+Processor->>Processor: recycle resources
+Processor->>Client: close connection
 ```
-
-
-그림으로 간단한 개요 필요 축
