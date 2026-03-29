@@ -1,4 +1,4 @@
-### 핵심 시퀀스 다이어그램 ([전체 시퀀스 다이어그램🔗 ](https://mermaid.ai/d/497e873b-d965-47fb-9fb6-7c9ed8f1ecb1)](https://mermaid.ai/d/497e873b-d965-47fb-9fb6-7c9ed8f1ecb1))
+### 핵심 시퀀스 다이어그램 ([전체 시퀀스 다이어그램🔗](https://mermaid.ai/d/497e873b-d965-47fb-9fb6-7c9ed8f1ecb1))
 
 ```mermaid
 sequenceDiagram
