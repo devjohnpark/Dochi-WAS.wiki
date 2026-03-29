@@ -1,123 +1,109 @@
 ### 핵심 시퀀스 다이어그램 ([전체 시퀀스 다이어그램🔗](https://mermaid.ai/d/497e873b-d965-47fb-9fb6-7c9ed8f1ecb1))
 
 ```mermaid
-sequenceDiagram
+classDiagram
+    direction TB
 
-  
+    namespace bootstrap {
+        class WebAppServer {
+            +start()
+            +stop()
+        }
+        class Server
+        class WebService {
+            +addService(path, handler) WebService
+        }
+    }
 
-actor Developer
+    namespace net {
+        class AbstractEndpoint {
+            <<abstract>>
+        }
+        class BioEndpoint
+        class BioSocketWrapper
+        class Acceptor
+        class AbstractSocketWrapper {
+            <<abstract>>
+        }
+    }
 
-  
+    namespace thread {
+        class ThreadPoolExecutor
+        class ScalableTaskQueue
+        class ForceTaskQueuePolicy
+    }
 
-participant WAS as WebAppServer
+    namespace internal {
+        class HttpProtocolHandler
+        class AbstractHttpProcessor {
+            <<abstract>>
+        }
+        class Http11Processor
+    }
 
-participant Srv as Server
+    namespace connector {
+        class InternalAdapter
+        class connector_Request["connector.Request"]
+        class connector_Response["connector.Response"]
+    }
 
-participant WS as WebService
+    namespace external {
+        class ExternalRequest {
+            <<interface>>
+        }
+        class ExternalResponse {
+            <<interface>>
+        }
+    }
 
-participant HPH as HttpProtocolHandler
+    namespace api_handler {
+        class HttpApiHandler {
+            <<interface>>
+            +init(WebServiceConfig)
+            +service(ExternalRequest, ExternalResponse)
+            +destroy()
+        }
+        class AbstractHttpApiHandler {
+            <<abstract>>
+            +doGet(req, res)
+            +doPost(req, res)
+            +doPut(req, res)
+            +doDelete(req, res)
+        }
+    }
 
-participant AEP as AbstractEndpoint
+    %% bootstrap
+    WebAppServer --> Server
+    Server --> WebService
+    Server --> HttpProtocolHandler
 
-participant ACC as Acceptor
+    %% net
+    AbstractEndpoint <|-- BioEndpoint
+    AbstractSocketWrapper <|-- BioSocketWrapper
+    BioEndpoint --> Acceptor
+    BioEndpoint --> BioSocketWrapper
+    AbstractEndpoint --> ThreadPoolExecutor
 
-participant TP as ThreadPoolExecutor
+    %% thread
+    ThreadPoolExecutor --> ScalableTaskQueue
+    ThreadPoolExecutor --> ForceTaskQueuePolicy
 
-participant PROC as AbstractHttpProcessor
+    %% internal
+    HttpProtocolHandler --> AbstractEndpoint
+    HttpProtocolHandler --> Http11Processor
+    AbstractHttpProcessor <|-- Http11Processor
+    Http11Processor --> InternalAdapter
 
-participant ADP as InternalAdapter
+    %% connector
+    InternalAdapter --> WebService
+    InternalAdapter --> connector_Request
+    InternalAdapter --> connector_Response
+    connector_Request ..|> ExternalRequest
+    connector_Response ..|> ExternalResponse
 
-participant API as HttpApiHandler
-
-actor Client
-
-  
-
-%% 1. Startup
-
-Developer->>WAS: start()
-
-WAS->>Srv: start()
-
-Srv->>WS: init() → HTTP APIs
-
-Srv->>HPH: init() → Endpoint
-
-HPH->>AEP: bind & configure
-
-AEP->>ACC: start() → acceptor
-
-AEP->>TP: start() → executor
-
-  
-
-%% 2. Accept
-
-Client->>ACC: TCP connect
-
-ACC->>AEP: socket
-
-AEP->>TP: submit task
-
-  
-
-%% 3. Request Processing
-
-TP->>PROC: process(socket)
-
-  
-
-loop Persistent Connection
-
-PROC->>PROC: parse request
-
-PROC->>ADP: service(request, response)
-
-  
-
-ADP->>API: dispatch
-
-API-->>ADP: result
-
-  
-
-ADP-->>PROC: commit
-
-PROC->>Client: send response
-
-end
-
-  
-
-%% 4. Cleanup
-
-PROC->>PROC: recycle
-
-PROC->>Client: close
-
-  
-
-%% 5. Shutdown
-
-Developer->>WAS: stop()
-
-WAS->>Srv: stop()
-
-  
-
-Srv->>HPH: stop()
-
-HPH->>AEP: stop()
-
-AEP->>ACC: close acceptor
-
-AEP->>TP: shutdown executor
-
-  
-
-Srv->>WS: destroy() → HTTP APIs
-
-Srv->>HPH: destroy()
-
-HPH->>AEP: unbind resources
+    %% api
+    HttpApiHandler <|.. AbstractHttpApiHandler
+    AbstractHttpApiHandler --> ExternalRequest
+    AbstractHttpApiHandler --> ExternalResponse
+    WebService --> HttpApiHandler
 ```
