@@ -1,4 +1,4 @@
-## [Web-Application-Server](https://github.com/devjohnpark/Web-Application-Server/wiki)
+## [Dochi WAS](https://github.com/devjohnpark/Dochi-WAS)
 
 - [[Overview]]
 - [[How to use?]] 
