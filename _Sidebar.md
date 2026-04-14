@@ -1,4 +1,4 @@
-## [Dochi WAS](https://github.com/devjohnpark/Dochi-WAS)
+## Dochi WAS
 
 - [[Overview]]
 - [[How to use?]] 
