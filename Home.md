@@ -39,7 +39,7 @@
 
 ## 핵심 시퀀스 & 클래스 다이어그램
 
-**전체 시퀀스 & 클래스 다이어그램**: [[[Sequence & Class Diagram](https://github.com/devjohnpark/Dochi-WAS/wiki/Home/Sequence%20&%20Class%20Diagram)]]
+**전체 시퀀스 & 클래스 다이어그램**: [[Sequence & Class Diagram]]
 
 ### 핵심 시퀀스 다이어그램
 
