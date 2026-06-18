@@ -8,9 +8,9 @@
 
 Dochi WAS 개발을 왜시작했는지, 사용자는 어떻게 실행하는지, 내부 요청 흐름은 어떻게 구성되어 있는지, 어떤 구조로 동작하는지를 설명합니다. 오른쪽 사이드바의 '**최상단**'에서 다음 문서를 확인할수있습니다.
 
-1. `Overview`
-2. `How to use?`
-3. `Sequence & Class Diagram`
+* `Overview`
+* `How to use?`
+* `Sequence & Class Diagram`
 
 ### 성능 개선 방향 설정 과정
 
